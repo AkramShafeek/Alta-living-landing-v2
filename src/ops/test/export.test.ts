@@ -89,6 +89,10 @@ describe("columnsOf", () => {
       "name",
     ])
   })
+
+  it("ends the units tab with rateBasis, matching the sheet's last column", () => {
+    expect(columnsOf("units").at(-1)).toBe("rateBasis")
+  })
 })
 
 describe("buildExport", () => {

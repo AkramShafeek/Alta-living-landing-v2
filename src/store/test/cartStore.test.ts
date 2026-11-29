@@ -7,7 +7,7 @@
 
 import { beforeEach, describe, expect, it } from "vitest"
 import {
-  cartTotal,
+  cartTotals,
   isInCart,
   itemsByProperty,
   useCartStore,
@@ -197,8 +197,20 @@ describe("derived reads", () => {
   ]
 
   it("totals the monthly rates", () => {
-    expect(cartTotal(items)).toBe(40000)
-    expect(cartTotal([])).toBe(0)
+    expect(cartTotals(items)).toEqual({ monthly: 40000, nightly: 0 })
+    expect(cartTotals([])).toEqual({ monthly: 0, nightly: 0 })
+  })
+
+  it("totals a nightly line apart, at its nightly rate", () => {
+    const mixed = [items[0], { ...items[1], rateBasis: "nightly" as const }]
+    expect(cartTotals(mixed)).toEqual({ monthly: 18000, nightly: 2600 })
+  })
+
+  it("names each line's period in the WhatsApp message", () => {
+    const mixed = [items[0], { ...items[1], rateBasis: "nightly" as const }]
+    const message = enquiryMessage(mixed, "")
+    expect(message).toContain("₹18,000/month")
+    expect(message).toContain("₹2,600/night")
   })
 
   it("reports membership", () => {

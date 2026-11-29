@@ -19,6 +19,13 @@ export const UNIT_STATUSES = [
   "blocked",
 ] as const
 export const UNIT_KINDS = ["room", "entire"] as const
+/**
+ * Which of a unit's two rates the site shows: `monthly` (the default, and
+ * what a blank cell means) or `nightly`. Both rates stay on the row either
+ * way; this only picks the one on display.
+ */
+export const RATE_BASES = ["monthly", "nightly"] as const
+export type RateBasis = (typeof RATE_BASES)[number]
 
 /**
  * Amenity tags are deliberately value-free. Anything carrying a number or a

@@ -14,6 +14,7 @@ import type { UnitDetail } from "./types"
 import type { PropertyDetail } from "./types"
 import { useShallow } from "zustand/react/shallow"
 import { useCatalogStore } from "./catalogStore"
+import { basisOf, displayRate, periodOf, type RateBasis } from "@/lib/rates"
 
 export const formatINR = (value: number): string =>
   `₹ ${value.toLocaleString("en-IN")}`
@@ -41,8 +42,17 @@ export const selectRooms = (property: PropertyDetail): UnitDetail[] =>
 
 // ── the starting price ───────────────────────────────────────────────────
 
+/** Same month as the pricing engine (lib/pricing.ts). */
+const NIGHTS_PER_MONTH = 30
+
 /**
- * The unit with the lowest monthly rate — rooms and the whole home alike.
+ * The unit with the lowest rate on display — rooms and the whole home alike.
+ *
+ * Each unit is judged by the rate it shows (`rateBasis`), and a monthly and a
+ * nightly figure are never compared with each other: if any unit is shown
+ * monthly, the cheapest monthly one wins; only a home shown entirely by the
+ * night starts from a nightly rate. Alta is monthly-first, so that is the
+ * headline whenever there is one.
  *
  * Every unit counts, booked or not: "starting from" describes what the home
  * costs, not what is free tonight. The whole home is in the running only when
@@ -53,19 +63,36 @@ export const selectRooms = (property: PropertyDetail): UnitDetail[] =>
  */
 export const selectCheapestUnit = (
   property: PropertyDetail
-): UnitDetail | undefined =>
-  property.units.reduce<UnitDetail | undefined>(
+): UnitDetail | undefined => {
+  const priced = property.units.filter((unit) => displayRate(unit) > 0)
+  const monthly = priced.filter((unit) => basisOf(unit) === "monthly")
+  const pool = monthly.length > 0 ? monthly : priced
+  return pool.reduce<UnitDetail | undefined>(
     (cheapest, unit) =>
-      unit.monthlyRate > 0 &&
-      (!cheapest || unit.monthlyRate < cheapest.monthlyRate)
-        ? unit
-        : cheapest,
+      !cheapest || displayRate(unit) < displayRate(cheapest) ? unit : cheapest,
     undefined
   )
+}
 
-/** "Starting from" — 0 when the home has no priced unit yet. */
-export const selectStartingMonthly = (property: PropertyDetail): number =>
-  selectCheapestUnit(property)?.monthlyRate ?? 0
+/** "Starting from": the amount and what it is per. `undefined` when the
+ *  home has no priced unit yet. */
+export const selectStartingRate = (
+  property: PropertyDetail
+): { amount: number; basis: RateBasis } | undefined => {
+  const cheapest = selectCheapestUnit(property)
+  return cheapest
+    ? { amount: displayRate(cheapest), basis: basisOf(cheapest) }
+    : undefined
+}
+
+/**
+ * The starting rate when it is a monthly one, for the monthly price filter.
+ * 0 for a home with no priced unit, or one shown only by the night.
+ */
+export const selectStartingMonthly = (property: PropertyDetail): number => {
+  const start = selectStartingRate(property)
+  return start?.basis === "monthly" ? start.amount : 0
+}
 
 // ── ratings ──────────────────────────────────────────────────────────────
 
@@ -195,11 +222,23 @@ export type PropertyCardView = {
   size: string
   availability: string
   price: string
-  /** What `price` is per — "month (per room)", or "month" for a whole home. */
+  /** What `price` is per — "month (per room)", or "month" for a whole home
+   *  ("night" in place of "month" for a home shown by the night). */
   priceUnit: string
+  /** Whether `price` is a monthly or a nightly rate. */
+  priceBasis: RateBasis
   rating?: string
-  /** The starting monthly rate, kept as a number for the filters and sort. */
+  /**
+   * The starting monthly rate, kept as a number for the price filter. 0 for
+   * a home shown only by the night, which the filter leaves alone.
+   */
   monthly: number
+  /**
+   * For sorting by price: the starting rate as a monthly figure, a nightly
+   * one counted × 30 (the pricing engine's month), so homes shown by the
+   * night still sort among the rest.
+   */
+  sortPrice: number
   rawRating: number | null
   /**
    * True when nothing on the home is priced yet — a property added ahead of
@@ -214,8 +253,10 @@ export type PropertyCardView = {
 export const toCardView = (property: PropertyDetail): PropertyCardView => {
   const rating = selectRating(property)
   const cheapest = selectCheapestUnit(property)
-  const monthly = cheapest?.monthlyRate ?? 0
-  const unpriced = monthly === 0
+  const start = selectStartingRate(property)
+  const unpriced = !start
+  const priceBasis = start?.basis ?? "monthly"
+  const period = periodOf(priceBasis)
 
   return {
     slug: property.property.slug,
@@ -227,10 +268,14 @@ export const toCardView = (property: PropertyDetail): PropertyCardView => {
     size: `${property.property.carpetAreaSqft.toLocaleString("en-IN")} sq ft`,
     availability: selectAvailabilityLabel(property),
     // The card supplies "Starting from" itself, so the price is bare.
-    price: unpriced ? "Price coming soon" : formatINR(monthly),
-    priceUnit: cheapest?.kind === "entire" ? "month" : "month (per room)",
+    price: start ? formatINR(start.amount) : "Price coming soon",
+    priceUnit: cheapest?.kind === "entire" ? period : `${period} (per room)`,
+    priceBasis,
     rating: rating === null ? undefined : rating.toFixed(1),
-    monthly,
+    monthly: selectStartingMonthly(property),
+    sortPrice: start
+      ? start.amount * (start.basis === "nightly" ? NIGHTS_PER_MONTH : 1)
+      : 0,
     unpriced,
     rawRating: rating,
   }

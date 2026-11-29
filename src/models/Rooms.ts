@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { UNIT_KINDS, UNIT_STATUSES } from "./common"
+import { RATE_BASES, UNIT_KINDS, UNIT_STATUSES } from "./common"
 
 /**
  * One row of the `units` table. Already flat apart from `photoIds`, which is
@@ -50,6 +50,13 @@ export const zUnit = z
     hasReplicas: z.boolean().default(false),
     totalCount: z.number().int().positive().optional(),
     occupiedCount: z.number().int().nonnegative().optional(),
+
+    /**
+     * Which rate the site shows for this unit, "monthly" or "nightly". Blank
+     * means monthly. Kept last so it is the last column of the sheet and of
+     * the exporter (columns follow this declaration order).
+     */
+    rateBasis: z.enum(RATE_BASES).default("monthly"),
   })
   // Row-level rules: they compare columns, so no single field can carry them.
   // Reported against the column ops would fix, which is also where the ops

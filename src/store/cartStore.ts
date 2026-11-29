@@ -28,6 +28,7 @@
 import { create } from "zustand"
 import { createJSONStorage, persist } from "zustand/middleware"
 import type { UnitDetail } from "./types"
+import { totalsOf, type RateBasis, type RateTotals } from "@/lib/rates"
 
 export type CartItem = {
   /** Unique across the catalog — unit ids are global, not per property. */
@@ -36,6 +37,11 @@ export type CartItem = {
   kind: "room" | "entire"
   monthlyRate: number
   nightlyRate: number
+  /**
+   * Which of the two rates is on display. Optional only because carts saved
+   * before the column existed lack it; read it through `basisOf`.
+   */
+  rateBasis?: RateBasis
 
   /** The unit's first photo, or the property's hero when it has none. */
   photoUrl?: string
@@ -88,6 +94,7 @@ const toItem = (unit: UnitDetail, property: PropertyRef): CartItem => {
     kind: unit.kind,
     monthlyRate: unit.monthlyRate,
     nightlyRate: unit.nightlyRate,
+    rateBasis: unit.rateBasis,
     photoUrl: photo?.url ?? property.heroUrl,
     photoAlt:
       photo?.alt ?? property.heroAlt ?? `${unit.name} at ${property.name}`,
@@ -148,6 +155,7 @@ export const useCartStore = create<CartState>()(
               fresh.unitName === item.unitName &&
               fresh.monthlyRate === item.monthlyRate &&
               fresh.nightlyRate === item.nightlyRate &&
+              fresh.rateBasis === item.rateBasis &&
               fresh.photoUrl === item.photoUrl &&
               fresh.propertySlug === item.propertySlug &&
               fresh.propertyName === item.propertyName &&
@@ -178,8 +186,12 @@ export const useCartStore = create<CartState>()(
 export const isInCart = (items: CartItem[], unitId: string): boolean =>
   items.some((item) => item.unitId === unitId)
 
-export const cartTotal = (items: CartItem[]): number =>
-  items.reduce((sum, item) => sum + item.monthlyRate, 0)
+/**
+ * What the cart adds up to, per month and per night separately: each line is
+ * counted at the rate it shows, and a monthly room and a nightly one cannot
+ * be added into one number.
+ */
+export const cartTotals = (items: CartItem[]): RateTotals => totalsOf(items)
 
 /**
  * Cart lines grouped by home, in the order the homes first appear.

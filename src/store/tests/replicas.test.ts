@@ -128,6 +128,40 @@ describe("the starting price", () => {
     expect(selectStartingMonthly(detail)).toBe(35000)
   })
 
+  it("starts from a monthly rate whenever any unit is shown monthly", async () => {
+    // The cheapest room is shown by the night, at a nightly rate far below
+    // any monthly one; the two are never compared.
+    const base = priced(await load(), { rooms: [24000, 18000, 21000] })
+    const detail = {
+      ...base,
+      units: base.units.map((unit, i) =>
+        i === 1 ? { ...unit, rateBasis: "nightly" as const, nightlyRate: 1500 } : unit
+      ),
+    }
+    expect(selectStartingMonthly(detail)).toBe(21000)
+    expect(toCardView(detail).priceBasis).toBe("monthly")
+  })
+
+  it("starts from a nightly rate when every unit is shown by the night", async () => {
+    const base = priced(await load(), { rooms: [24000, 18000, 21000] })
+    const detail = {
+      ...base,
+      units: base.units.map((unit, i) => ({
+        ...unit,
+        rateBasis: "nightly" as const,
+        nightlyRate: [2500, 1800, 0][i] ?? 0,
+      })),
+    }
+    const card = toCardView(detail)
+    expect(card.price).toBe("₹ 1,800")
+    expect(card.priceUnit).toBe("night (per room)")
+    expect(card.priceBasis).toBe("nightly")
+    expect(card.unpriced).toBe(false)
+    // Kept out of the monthly price filter, but still sortable.
+    expect(card.monthly).toBe(0)
+    expect(card.sortPrice).toBe(1800 * 30)
+  })
+
   it("says so when nothing is priced", async () => {
     const card = toCardView(
       priced(await load(), { rooms: [0, 0, 0], whole: 0 })

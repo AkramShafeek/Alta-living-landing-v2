@@ -19,6 +19,19 @@ const issuesOf = (row: object) => {
     : result.error.issues.map((issue) => issue.path.join("."))
 }
 
+describe("zUnit rateBasis", () => {
+  it("defaults to monthly when the cell is blank", () => {
+    expect(zUnit.parse(room).rateBasis).toBe("monthly")
+  })
+
+  it("accepts nightly and rejects anything else", () => {
+    expect(zUnit.parse({ ...room, rateBasis: "nightly" }).rateBasis).toBe(
+      "nightly"
+    )
+    expect(issuesOf({ ...room, rateBasis: "weekly" })).toEqual(["rateBasis"])
+  })
+})
+
 describe("zUnit replicas", () => {
   it("defaults to an ordinary room with no counts", () => {
     const parsed = zUnit.parse(room)

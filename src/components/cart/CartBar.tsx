@@ -21,11 +21,12 @@
 // count changed would draw the eye away from the room the visitor is reading.
 // ─────────────────────────────────────────────────────────────────────────
 
-import { useEffect, useState } from "react"
+import { Fragment, useEffect, useState } from "react"
 import { ChevronRightIcon, /*, ChevronUpIcon */ 
 DoorOpenIcon} from "lucide-react"
 import { cn } from "@/lib/utils"
-import { cartTotal, useCartStore } from "@/store/cartStore"
+import { cartTotals, useCartStore } from "@/store/cartStore"
+import { basesIn, periodOf } from "@/lib/rates"
 import { CartDialog } from "./CartDialog"
 
 // const MONO = "font-mono text-[10px] font-semibold uppercase tracking-[0.16em]"
@@ -38,7 +39,10 @@ export const CartBar = () => {
   const [open, setOpen] = useState(false)
 
   const count = items.length
-  const total = cartTotal(items)
+  // Monthly and nightly lines are totalled apart: "₹ 18,000 / month +
+  // ₹ 2,500 / night" when the cart holds both.
+  const totals = cartTotals(items)
+  const bases = basesIn(items)
 
   // The page needs to know the bar is there, so its last section can clear it.
   // Set as a custom property on the root rather than passed through props,
@@ -92,11 +96,16 @@ export const CartBar = () => {
               {count} {count === 1 ? "unit" : "units"} in your enquiry
             </p>
             <p className="truncate font-mono text-[15px] font-bold">
-              {formatINR(total)}
-              <span className="text-xs font-light text-muted-foreground">
-                {" "}
-                / month
-              </span>
+              {bases.map((basis, i) => (
+                <Fragment key={basis}>
+                  {i > 0 && " + "}
+                  {formatINR(totals[basis])}
+                  <span className="text-xs font-light text-muted-foreground">
+                    {" "}
+                    / {periodOf(basis)}
+                  </span>
+                </Fragment>
+              ))}
             </p>
           </div>
 

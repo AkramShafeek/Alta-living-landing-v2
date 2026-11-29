@@ -77,14 +77,18 @@ const Listings = () => {
           // reasoning as the rating filter below: no data is not bad data, and
           // folding it into the range would make it vanish from the default
           // view instead of merely showing as unpriced.
-          (card.unpriced || (card.monthly >= low && card.monthly <= high)) &&
+          // A home shown only by the night is exempt too: the slider is in
+          // monthly rates, and a nightly one is not comparable.
+          (card.unpriced ||
+            card.priceBasis === "nightly" ||
+            (card.monthly >= low && card.monthly <= high)) &&
           // An unrated home is hidden by a rating filter rather than treated as
           // a zero — too few reviews is not the same as a bad stay.
           (minRating === "0" || (card.rawRating ?? 0) >= Number(minRating))
       )
       .sort((a, b) => {
-        if (sort === "price-asc") return a.monthly - b.monthly
-        if (sort === "price-desc") return b.monthly - a.monthly
+        if (sort === "price-asc") return a.sortPrice - b.sortPrice
+        if (sort === "price-desc") return b.sortPrice - a.sortPrice
         return (b.rawRating ?? 0) - (a.rawRating ?? 0)
       })
   }, [cards, locations, range, minRating, sort])

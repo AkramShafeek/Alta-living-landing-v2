@@ -38,9 +38,16 @@ import {
   isUnitBookable as isBookable,
   selectAvailabilityLabel,
   selectReplicaAvailability,
-  selectStartingMonthly,
+  selectStartingRate,
   selectUnitStatusLabel,
 } from "@/store/selectors"
+import {
+  basisOf,
+  displayRate,
+  otherBasis,
+  otherRate,
+  periodOf,
+} from "@/lib/rates"
 import type { Photo } from "@/models/Photo"
 import { Button } from "@/components/ui/button"
 import { PhotoGallery } from "@/components/gallery/PhotoGallery"
@@ -587,7 +594,7 @@ const Property = () => {
     rooms.length === 0 ? "whole" : !offersWhole ? "rooms" : mode
 
   const availability = selectAvailabilityLabel(detail)
-  const startingMonthly = selectStartingMonthly(detail)
+  const starting = selectStartingRate(detail)
 
   const area = `${property.neighbourhood}`
 
@@ -1054,20 +1061,21 @@ const Property = () => {
               </p>
             </div>
             <Separator orientation="vertical" /> */}
-            {/* The lowest monthly rate of any unit, whole home included —
+            {/* The lowest rate on display of any unit, whole home included —
                 not the whole home's alone, which a home let only by the room
-                does not have. */}
-            {startingMonthly > 0 ? (
+                does not have. Monthly unless the home is shown only by the
+                night (selectCheapestUnit). */}
+            {starting ? (
               <div className="text-left mb-2 z-10">
                 <p className="text-sm text-muted-foreground">
                   Starting from
                 </p>
                 <div className="flex items-baseline justify-start gap-2">
                   <p className="font-mono text-4xl font-bold">
-                    {formatINR(startingMonthly)}
+                    {formatINR(starting.amount)}
                   </p>
                   <span className="text-sm font-normal text-muted-foreground">
-                    / per month
+                    / per {periodOf(starting.basis)}
                   </span>
                 </div>
               </div>
@@ -1193,7 +1201,8 @@ const Property = () => {
                     <RoomCardHeader
                       title={room.name}
                       area={roomArea(room) || undefined}
-                      price={formatINR(room.monthlyRate)}
+                      price={formatINR(displayRate(room))}
+                      priceUnit={`per ${periodOf(basisOf(room))}`}
                     />
                     <RoomCardList
                       items={roomAmenities(room)}
@@ -1242,7 +1251,8 @@ const Property = () => {
                 <RoomCardHeader
                   title={`Entire property — ${property.name}`}
                   area={`${beds} · ${size} · ${plural(property.maxOccupancy, "guest")}`}
-                  price={formatINR(whole?.monthlyRate ?? 0)}
+                  price={formatINR(whole ? displayRate(whole) : 0)}
+                  priceUnit={`per ${periodOf(whole ? basisOf(whole) : "monthly")}`}
                 />
                 <RoomCardList
                   items={wholeFacts.map((fact) => ({
@@ -1257,9 +1267,13 @@ const Property = () => {
                       label={whole ? humanise(whole.status) : "—"}
                       available={Boolean(whole && isBookable(whole))}
                     />
-                    <RoomCardNote>
-                      {formatINR(whole?.nightlyRate ?? 0)} / night
-                    </RoomCardNote>
+                    {/* The other rate, as an aside, when there is one. */}
+                    {whole && otherRate(whole) > 0 && (
+                      <RoomCardNote>
+                        {formatINR(otherRate(whole))} /{" "}
+                        {periodOf(otherBasis(basisOf(whole)))}
+                      </RoomCardNote>
+                    )}
                   </RoomCardGroup>
                   <RoomCardGroup className="flex-nowrap gap-2.5">
                     <RoomCardAction

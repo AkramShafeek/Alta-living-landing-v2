@@ -13,6 +13,7 @@
 
 import type { CartItem } from "@/store/cartStore"
 import { itemsByProperty } from "@/store/cartStore"
+import { basisOf, displayRate, periodOf } from "@/lib/rates"
 
 /** wa.me wants digits only — no +, no spaces, no dashes. */
 const digitsOnly = (value: string): string => value.replace(/\D/g, "")
@@ -23,9 +24,9 @@ const formatINR = (value: number): string => `₹${value.toLocaleString("en-IN")
  * The message body.
  *
  * Grouped by home, because a cart spanning two homes reads as nonsense flat.
- * The rate is named as monthly explicitly: every line in the cart is a monthly
- * figure, and an unlabelled number next to a room is the kind of thing that
- * gets read as a nightly one.
+ * Every rate is named with its period — "/month" or "/night", whichever the
+ * unit is shown at (`rateBasis`) — because an unlabelled number next to a
+ * room is the kind of thing that gets read as the other one.
  */
 export function enquiryMessage(items: CartItem[], name: string): string {
   const lines: string[] = []
@@ -45,7 +46,9 @@ export function enquiryMessage(items: CartItem[], name: string): string {
 
     for (const item of group.items) {
       const what = item.kind === "entire" ? "Entire home" : item.unitName
-      lines.push(`• ${what} — ${formatINR(item.monthlyRate)}/month`)
+      lines.push(
+        `• ${what} — ${formatINR(displayRate(item))}/${periodOf(basisOf(item))}`
+      )
     }
     lines.push("")
   }

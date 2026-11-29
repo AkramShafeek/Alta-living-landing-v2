@@ -15,7 +15,7 @@
 // editable field is the thing only they know: their name.
 // ─────────────────────────────────────────────────────────────────────────
 
-import { useEffect, useRef, useState } from "react"
+import { Fragment, useEffect, useRef, useState } from "react"
 import { Dialog, VisuallyHidden } from "radix-ui"
 import {
   ArrowLeftIcon,
@@ -29,8 +29,9 @@ import { cn } from "@/lib/utils"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { enquiryWhatsApp } from "@/content/site"
 import { whatsappLink } from "@/lib/whatsapp"
+import { basesIn, basisOf, displayRate, periodOf } from "@/lib/rates"
 import {
-  cartTotal,
+  cartTotals,
   itemsByProperty,
   useCartStore,
   type CartItem,
@@ -90,10 +91,10 @@ const CartLine = ({
         {item.propertyName} · {item.area}
       </p>
       <p className="font-mono text-[15px] font-bold">
-        {formatINR(item.monthlyRate)}
+        {formatINR(displayRate(item))}
         <span className="text-xs font-normal text-muted-foreground">
           {" "}
-          / month
+          / {periodOf(basisOf(item))}
         </span>
       </p>
     </div>
@@ -140,7 +141,9 @@ export const CartDialog = ({
 
   useEffect(() => {}, [step])
 
-  const total = cartTotal(items)
+  // Monthly and nightly lines are totalled apart (see cartTotals).
+  const totals = cartTotals(items)
+  const bases = basesIn(items)
   const groups = itemsByProperty(items)
   const href = whatsappLink(enquiryWhatsApp, items, name)
   // const blockShadow = "shadow-[10px_12px_0_#000]"
@@ -291,7 +294,8 @@ export const CartDialog = ({
                             </span>
                           </span>
                           <span className="font-mono text-[13px] font-bold whitespace-nowrap">
-                            {formatINR(item.monthlyRate)}
+                            {formatINR(displayRate(item))} /{" "}
+                            {periodOf(basisOf(item))}
                           </span>
                         </li>
                       ))}
@@ -311,9 +315,27 @@ export const CartDialog = ({
           <div className="flex shrink-0 flex-wrap items-center justify-between gap-4 border-t-2 border-black bg-amber-100 px-4 py-4 pl-6">
             <div>
               <p className={cn("text-xs text-black/60")}>
-                {items.length > 1 ? "Total, per month" : "Per month"}
+                {bases.length !== 1
+                  ? "Total"
+                  : items.length > 1
+                    ? `Total, per ${periodOf(bases[0])}`
+                    : `Per ${periodOf(bases[0])}`}
               </p>
-              <p className="font-mono text-2xl font-bold">{formatINR(total)}</p>
+              <p className="font-mono text-2xl font-bold">
+                {bases.length === 0 && formatINR(0)}
+                {bases.map((basis, i) => (
+                  <Fragment key={basis}>
+                    {i > 0 && " + "}
+                    {formatINR(totals[basis])}
+                    {bases.length > 1 && (
+                      <span className="text-sm font-normal text-black/60">
+                        {" "}
+                        / {periodOf(basis)}
+                      </span>
+                    )}
+                  </Fragment>
+                ))}
+              </p>
             </div>
 
             {step === "cart" ? (
