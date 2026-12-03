@@ -114,7 +114,7 @@ const Listings = () => {
             Every home, right now
           </h1>
           <p className="font-mono text-[11px] uppercase text-center tracking-[0.16em] text-muted-foreground max-w-100">
-            All 38 homes are visited, measured and
+            All 58 homes are visited, measured and
             photographed by us before they go live.
           </p>
         </div>
